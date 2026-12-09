@@ -15,6 +15,7 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
 import java.util.List;
+import java.util.Locale;
 
 @Path("/admin/music/media")
 @RolesAllowed("ADMIN")
@@ -41,6 +42,14 @@ public class MusicMediaAdminResource {
     ) {
     }
 
+    public record MusicMediaPage(
+            List<MusicMediaItem> items,
+            long total,
+            int limit,
+            int offset
+    ) {
+    }
+
     public record MusicMediaUpdateResponse(
             int updated
     ) {
@@ -48,37 +57,100 @@ public class MusicMediaAdminResource {
 
     @GET
     @Transactional
-    public List<MusicMediaItem> recent(
-            @QueryParam("limit") @DefaultValue("150") int limit
+    public MusicMediaPage list(
+            @QueryParam("limit") @DefaultValue("150") int limit,
+            @QueryParam("offset") @DefaultValue("0") int offset,
+            @QueryParam("search") String search,
+            @QueryParam("missingGenre")
+            @DefaultValue("false") boolean missingGenre
     ) {
 
         int safeLimit =
                 Math.min(Math.max(limit, 1), 500);
 
-        return Panache.getEntityManager()
-                .createQuery(
-                        "select m from MediaItem m"
-                                + " where m.mediaType = :type"
-                                + " order by m.id desc",
-                        MediaItem.class
-                )
-                .setParameter("type", "music")
-                .setMaxResults(safeLimit)
-                .getResultList()
-                .stream()
-                .map(item ->
-                        new MusicMediaItem(
-                                item.id,
-                                item.title,
-                                item.artist,
-                                item.album,
-                                item.genre,
-                                item.filename,
-                                item.durationMs,
-                                item.poster
+        int safeOffset =
+                Math.max(offset, 0);
+
+        String term =
+                normalizeSearch(search);
+
+        StringBuilder where =
+                new StringBuilder(
+                        " where m.mediaType = :type"
+                );
+
+        if (missingGenre) {
+            where.append(
+                    " and (m.genre is null or trim(m.genre) = '')"
+            );
+        }
+
+        if (term != null) {
+            where.append(
+                    " and ("
+                            + "lower(m.title) like :term"
+                            + " or lower(m.artist) like :term"
+                            + " or lower(m.album) like :term"
+                            + " or lower(m.genre) like :term"
+                            + " or lower(m.filename) like :term"
+                            + ")"
+            );
+        }
+
+        var countQuery =
+                Panache.getEntityManager()
+                        .createQuery(
+                                "select count(m) from MediaItem m"
+                                        + where,
+                                Long.class
                         )
-                )
-                .toList();
+                        .setParameter("type", "music");
+
+        var listQuery =
+                Panache.getEntityManager()
+                        .createQuery(
+                                "select m from MediaItem m"
+                                        + where
+                                        + " order by m.id desc",
+                                MediaItem.class
+                        )
+                        .setParameter("type", "music");
+
+        if (term != null) {
+            String like = "%" + term + "%";
+            countQuery.setParameter("term", like);
+            listQuery.setParameter("term", like);
+        }
+
+        long total =
+                countQuery.getSingleResult();
+
+        List<MusicMediaItem> items =
+                listQuery
+                        .setFirstResult(safeOffset)
+                        .setMaxResults(safeLimit)
+                        .getResultList()
+                        .stream()
+                        .map(item ->
+                                new MusicMediaItem(
+                                        item.id,
+                                        item.title,
+                                        item.artist,
+                                        item.album,
+                                        item.genre,
+                                        item.filename,
+                                        item.durationMs,
+                                        item.poster
+                                )
+                        )
+                        .toList();
+
+        return new MusicMediaPage(
+                items,
+                total,
+                safeLimit,
+                safeOffset
+        );
     }
 
     @PUT
@@ -143,6 +215,15 @@ public class MusicMediaAdminResource {
         return Response.ok(
                 new MusicMediaUpdateResponse(updated)
         ).build();
+    }
+
+    private String normalizeSearch(String value) {
+
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+
+        return value.trim().toLowerCase(Locale.ROOT);
     }
 
     private String normalize(String value) {
