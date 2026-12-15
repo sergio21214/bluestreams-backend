@@ -4,4 +4,6 @@ public class MusicDownloadRequest {
 
     public String url;
 
+    public Integer trackNumber;
+
 }

@@ -30,6 +30,7 @@ public class MusicMediaAdminResource {
             String album,
             String genre,
             String filename,
+            Integer trackNumber,
             Long durationMs,
             String poster
     ) {
@@ -38,7 +39,8 @@ public class MusicMediaAdminResource {
     public record MusicMediaUpdateRequest(
             List<Long> ids,
             String genre,
-            String artist
+            String artist,
+            Integer trackNumber
     ) {
     }
 
@@ -139,6 +141,7 @@ public class MusicMediaAdminResource {
                                         item.album,
                                         item.genre,
                                         item.filename,
+                                        item.trackNumber,
                                         item.durationMs,
                                         item.poster
                                 )
@@ -177,9 +180,22 @@ public class MusicMediaAdminResource {
         String artist =
                 normalize(request.artist());
 
-        if (genre == null && artist == null) {
+        Integer trackNumber =
+                request.trackNumber();
+
+        if (trackNumber != null && trackNumber < 1) {
             throw new BadRequestException(
-                    "genre or artist is required"
+                    "trackNumber must be >= 1"
+            );
+        }
+
+        if (
+                genre == null &&
+                        artist == null &&
+                        trackNumber == null
+        ) {
+            throw new BadRequestException(
+                    "genre, artist or trackNumber is required"
             );
         }
 
@@ -207,6 +223,10 @@ public class MusicMediaAdminResource {
 
             if (artist != null) {
                 item.artist = artist;
+            }
+
+            if (trackNumber != null) {
+                item.trackNumber = trackNumber;
             }
 
             updated++;

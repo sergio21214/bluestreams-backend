@@ -44,11 +44,28 @@ public class MusicDownloadResource {
                     .build();
         }
 
+        if (
+                request.trackNumber != null &&
+                        request.trackNumber < 1
+        ) {
+
+            return Response.status(
+                            Response.Status.BAD_REQUEST
+                    )
+                    .entity(
+                            """
+                            {"error":"trackNumber must be >= 1"}
+                            """
+                    )
+                    .build();
+        }
+
         try {
 
             MusicDownloadBatchResponse response =
                     downloadService.createDownload(
-                            request.url
+                            request.url,
+                            request.trackNumber
                     );
 
             return Response.status(

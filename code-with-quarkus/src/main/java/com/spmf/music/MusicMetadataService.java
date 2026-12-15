@@ -421,6 +421,45 @@ public class MusicMetadataService {
                 value.isBlank();
     }
 
+    public void writeTrackNumber(
+            File file,
+            Integer trackNumber
+    ) {
+
+        if (
+                file == null ||
+                        trackNumber == null ||
+                        trackNumber < 1
+        ) {
+            return;
+        }
+
+        try {
+
+            AudioFile audio =
+                    AudioFileIO.read(file);
+
+            Tag tag =
+                    audio.getTagOrCreateAndSetDefault();
+
+            tag.setField(
+                    FieldKey.TRACK,
+                    String.valueOf(trackNumber)
+            );
+
+            audio.commit();
+
+        } catch (Exception e) {
+
+            System.out.println(
+                    "Could not write track number for "
+                            + file.getName()
+            );
+
+            e.printStackTrace();
+        }
+    }
+
     public String extractArtwork(
             File musicFile,
             Long mediaId

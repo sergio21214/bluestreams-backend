@@ -666,6 +666,14 @@ public class MusicDownloadService {
     }
     @Transactional
     public MusicDownloadBatchResponse createDownload(String url) {
+        return createDownload(url, null);
+    }
+
+    @Transactional
+    public MusicDownloadBatchResponse createDownload(
+            String url,
+            Integer trackNumber
+    ) {
 
         System.out.println(
                 "========== CREATE MUSIC DOWNLOAD =========="
@@ -688,6 +696,9 @@ public class MusicDownloadService {
 
         validateUrl(normalizedUrl);
 
+        Integer normalizedTrackNumber =
+                normalizeTrackNumber(trackNumber);
+
         /*
          * Playlist URL:
          *
@@ -698,13 +709,19 @@ public class MusicDownloadService {
          * removing --no-playlist from the worker.
          */
         if (isPlaylistUrl(normalizedUrl)) {
-            return createPlaylistJobs(normalizedUrl);
+            return createPlaylistJobs(
+                    normalizedUrl,
+                    normalizedTrackNumber
+            );
         }
 
         /*
          * Normal single-video behavior.
          */
-        MusicDownloadJob job = createSingleJob(normalizedUrl);
+        MusicDownloadJob job = createSingleJob(
+                normalizedUrl,
+                normalizedTrackNumber
+        );
 
         MusicDownloadBatchResponse response =
                 new MusicDownloadBatchResponse();
@@ -718,6 +735,15 @@ public class MusicDownloadService {
 
         return response;
     }
+    private Integer normalizeTrackNumber(Integer trackNumber) {
+
+        if (trackNumber == null || trackNumber < 1) {
+            return null;
+        }
+
+        return trackNumber;
+    }
+
     private boolean isPlaylistUrl(String url) {
 
         String lower = url.toLowerCase();
@@ -726,12 +752,16 @@ public class MusicDownloadService {
                 && lower.contains("list=");
     }
     @Transactional
-    protected MusicDownloadJob createSingleJob(String url) {
+    protected MusicDownloadJob createSingleJob(
+            String url,
+            Integer trackNumber
+    ) {
 
         MusicDownloadJob job = new MusicDownloadJob();
 
         job.url = url;
         job.status = MusicDownloadJob.Status.QUEUED;
+        job.trackNumber = trackNumber;
         job.createdAt = LocalDateTime.now();
 
         job.persistAndFlush();
@@ -743,7 +773,8 @@ public class MusicDownloadService {
         return job;
     }
     private MusicDownloadBatchResponse createPlaylistJobs(
-            String playlistUrl
+            String playlistUrl,
+            Integer startTrackNumber
     ) {
 
         System.out.println(
@@ -766,6 +797,10 @@ public class MusicDownloadService {
         response.playlist = true;
 
         int created = 0;
+        int trackNumber =
+                startTrackNumber == null
+                        ? 1
+                        : Math.max(1, startTrackNumber);
 
         for (JsonNode entry : entries) {
 
@@ -790,13 +825,17 @@ public class MusicDownloadService {
                     "https://www.youtube.com/watch?v=" + id;
 
             MusicDownloadJob job =
-                    createSingleJob(videoUrl);
+                    createSingleJob(
+                            videoUrl,
+                            trackNumber
+                    );
 
             response.jobs.add(
                     new MusicDownloadResponse(job)
             );
 
             created++;
+            trackNumber++;
         }
 
         response.total = created;

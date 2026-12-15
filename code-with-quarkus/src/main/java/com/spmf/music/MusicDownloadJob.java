@@ -45,6 +45,9 @@ public class MusicDownloadJob extends PanacheEntityBase {
 
     public Integer durationSeconds;
 
+    @Column(name = "track_number")
+    public Integer trackNumber;
+
     @Column(length = 2000)
     public String outputPath;
 

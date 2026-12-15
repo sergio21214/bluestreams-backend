@@ -39,6 +39,9 @@ public class MusicDownloadWorker {
     MusicScannerService musicScannerService;
 
     @Inject
+    MusicMetadataService metadataService;
+
+    @Inject
     YtDlpOptions ytDlpOptions;
 
     @Inject
@@ -101,6 +104,8 @@ public class MusicDownloadWorker {
             );
 
             triggerScanner();
+
+            applyTrackNumber(jobId);
 
             attachArtwork(jobId);
 
@@ -364,6 +369,13 @@ public class MusicDownloadWorker {
                 jobId,
                 output.getAbsolutePath()
         );
+
+        if (job.trackNumber != null) {
+            metadataService.writeTrackNumber(
+                    output,
+                    job.trackNumber
+            );
+        }
 
         File thumbnail =
                 findDownloadedThumbnail(job);
@@ -712,6 +724,40 @@ public class MusicDownloadWorker {
         job.outputPath = path;
 
         job.persistAndFlush();
+    }
+
+    @Transactional
+    protected void applyTrackNumber(Long jobId) {
+
+        MusicDownloadJob job =
+                MusicDownloadJob.findById(jobId);
+
+        if (
+                job == null ||
+                        job.trackNumber == null ||
+                        job.outputPath == null ||
+                        job.outputPath.isBlank()
+        ) {
+            return;
+        }
+
+        MediaItem item =
+                MediaItem.find(
+                        "filePath",
+                        job.outputPath
+                ).firstResult();
+
+        if (item == null) {
+            return;
+        }
+
+        if (job.trackNumber.equals(item.trackNumber)) {
+            return;
+        }
+
+        item.trackNumber = job.trackNumber;
+
+        item.persistAndFlush();
     }
 
     private void triggerScanner() {
