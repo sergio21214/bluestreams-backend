@@ -23,6 +23,19 @@ jobs:
           git fetch origin dev
           git reset --hard origin/dev
 
+      - name: Run SAST with Semgrep
+        run: |
+          cd /mnt/bluestreams/BackUp/repos/bluestreams-backend
+          docker run --rm \
+            -v "$PWD/code-with-quarkus/src:/src:ro" \
+            -w /src \
+            semgrep/semgrep:1.188.0 \
+            semgrep scan \
+            --config=p/ci \
+            --error \
+            --metrics=off \
+            --disable-version-check
+
       - name: Build backend Docker image
         run: |
           cd /mnt/bluestreams/BackUp/repos/bluestreams
