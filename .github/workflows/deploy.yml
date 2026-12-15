@@ -47,8 +47,11 @@ jobs:
 
       - name: Deploy backend
         run: |
-          cd /mnt/bluestreams/BackUp/repos/bluestreams
-          docker compose up -d backend
+          (
+            flock 9
+            cd /mnt/bluestreams/BackUp/repos/bluestreams
+            docker compose up -d backend
+          ) 9>/tmp/bluestreams-compose-deploy.lock
 
       - name: Verify backend
         run: |
