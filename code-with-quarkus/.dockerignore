@@ -9,3 +9,5 @@ database.sqlite
 
 *.before-linux-paths
 *.backup
+.env
+*.pem

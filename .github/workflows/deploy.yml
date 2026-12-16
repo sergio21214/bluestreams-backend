@@ -4,14 +4,43 @@ on:
   push:
     branches:
       - dev
-
-concurrency:
-  group: bluestreams-compose
-  cancel-in-progress: false
+  pull_request:
 
 jobs:
-  deploy:
+  ci:
     runs-on: self-hosted
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run backend tests
+        working-directory: code-with-quarkus
+        run: |
+          chmod +x ./mvnw
+          ./mvnw -B test
+
+      - name: Run SAST with Semgrep
+        run: |
+          docker run --rm \
+            -v "$PWD/code-with-quarkus/src:/src:ro" \
+            -w /src \
+            semgrep/semgrep:1.188.0 \
+            semgrep scan \
+            --config=p/ci \
+            --config=p/secrets \
+            --error \
+            --metrics=off \
+            --disable-version-check
+
+  deploy:
+    needs: ci
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    runs-on: self-hosted
+
+    concurrency:
+      group: bluestreams-compose-backend
+      cancel-in-progress: false
 
     steps:
       - name: Verify Bluestreams disk
@@ -27,23 +56,21 @@ jobs:
           git fetch origin dev
           git reset --hard origin/dev
 
-      - name: Run SAST with Semgrep
-        run: |
-          cd /mnt/bluestreams/BackUp/repos/bluestreams-backend
-          docker run --rm \
-            -v "$PWD/code-with-quarkus/src:/src:ro" \
-            -w /src \
-            semgrep/semgrep:1.188.0 \
-            semgrep scan \
-            --config=p/ci \
-            --error \
-            --metrics=off \
-            --disable-version-check
-
       - name: Build backend Docker image
         run: |
           cd /mnt/bluestreams/BackUp/repos/bluestreams
           docker compose build backend
+
+      - name: Scan backend image with Trivy
+        run: |
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            -v trivy-cache-backend:/root/.cache/trivy \
+            aquasec/trivy:0.77.0 image \
+            --severity CRITICAL \
+            --ignore-unfixed \
+            --exit-code 1 \
+            bluestreams-backend:latest
 
       - name: Deploy backend
         run: |
