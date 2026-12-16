@@ -63,14 +63,22 @@ jobs:
 
       - name: Scan backend image with Trivy
         run: |
-          docker run --rm \
-            -v /var/run/docker.sock:/var/run/docker.sock \
-            -v trivy-cache-backend:/root/.cache/trivy \
-            aquasec/trivy:0.77.0 image \
-            --severity CRITICAL \
-            --ignore-unfixed \
-            --exit-code 1 \
-            bluestreams-backend:latest
+          for attempt in 1 2 3; do
+            if docker run --rm \
+              -v /var/run/docker.sock:/var/run/docker.sock \
+              -v trivy-cache-backend:/root/.cache/trivy \
+              aquasec/trivy:0.77.0 image \
+              --severity CRITICAL \
+              --ignore-unfixed \
+              --exit-code 1 \
+              bluestreams-backend:latest; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              sleep 10
+            fi
+          done
+          exit 1
 
       - name: Deploy backend
         run: |
