@@ -99,7 +99,19 @@ public class IptvAccountParser {
             value = value.substring(0, hash);
         }
 
-        value = value.replaceAll("[,;]+$", "").trim();
+        int end = value.length();
+
+        while (end > 0) {
+            char last = value.charAt(end - 1);
+
+            if (last != ',' && last != ';') {
+                break;
+            }
+
+            end--;
+        }
+
+        value = value.substring(0, end).trim();
 
         return value.isBlank() ? null : value;
     }

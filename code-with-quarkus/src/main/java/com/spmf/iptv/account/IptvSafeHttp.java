@@ -17,8 +17,10 @@ import java.net.InetAddress;
 import java.net.Proxy;
 import java.net.UnknownHostException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 
 @ApplicationScoped
@@ -177,6 +179,43 @@ public class IptvSafeHttp {
             long latencyMs,
             String error
     ) {
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) {
+                return true;
+            }
+            if (!(o instanceof FetchResult other)) {
+                return false;
+            }
+            return statusCode == other.statusCode
+                    && latencyMs == other.latencyMs
+                    && Arrays.equals(prefix, other.prefix)
+                    && Objects.equals(contentType, other.contentType)
+                    && Objects.equals(error, other.error);
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hash(
+                    statusCode,
+                    contentType,
+                    latencyMs,
+                    error
+            );
+            return 31 * result + Arrays.hashCode(prefix);
+        }
+
+        @Override
+        public String toString() {
+            return "FetchResult{"
+                    + "statusCode=" + statusCode
+                    + ", contentType='" + contentType + '\''
+                    + ", prefix=" + Arrays.toString(prefix)
+                    + ", latencyMs=" + latencyMs
+                    + ", error='" + error + '\''
+                    + '}';
+        }
     }
 
     /**

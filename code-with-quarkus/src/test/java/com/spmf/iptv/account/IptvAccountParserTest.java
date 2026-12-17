@@ -97,4 +97,25 @@ class IptvAccountParserTest {
         assertEquals(0, parser.parse(null).size());
         assertEquals(0, parser.parse("   \n\n").size());
     }
+
+    @Test
+    void stripsTrailingCommasAndSemicolonsFromUrls() {
+
+        List<IptvAccountParser.ParsedAccount> result = parser.parse("""
+                http://example.com/list.m3u,;;
+                http://example.com/live/list.m3u8,
+                """);
+
+        assertEquals(2, result.size());
+        assertEquals(
+                "http://example.com/list.m3u",
+                result.get(0).url()
+        );
+        assertEquals("M3U", result.get(0).type());
+        assertEquals(
+                "http://example.com/live/list.m3u8",
+                result.get(1).url()
+        );
+        assertEquals("M3U8", result.get(1).type());
+    }
 }

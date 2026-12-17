@@ -10,8 +10,11 @@ import java.time.Instant;
 @ApplicationScoped
 public class IPTVCleanupScheduler {
 
-    @jakarta.inject.Inject
-    IPTVHLSSessionManager manager;
+    private final IPTVHLSSessionManager manager;
+
+    public IPTVCleanupScheduler(IPTVHLSSessionManager manager) {
+        this.manager = manager;
+    }
 
     @Scheduled(every = "30s")
     void cleanup() {

@@ -17,8 +17,7 @@ public class ResolverFactory {
             IPTVConfig.Provider provider
     ) {
 
-        if (provider.user() == null ||
-                provider.user().isEmpty()) {
+        if (provider.user().isEmpty()) {
 
             return m3uResolver;
 
