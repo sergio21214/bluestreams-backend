@@ -312,7 +312,7 @@ public class IptvLivenessService {
         }
     }
 
-    private boolean contentLooksValid(
+    boolean contentLooksValid(
             IptvSafeHttp.FetchResult response,
             String type
     ) {

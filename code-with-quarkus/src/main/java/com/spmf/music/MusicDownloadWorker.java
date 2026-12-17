@@ -234,7 +234,7 @@ public class MusicDownloadWorker {
         throw lastFailure;
     }
 
-    private boolean isRetryable(
+    boolean isRetryable(
             Exception e
     ) {
 

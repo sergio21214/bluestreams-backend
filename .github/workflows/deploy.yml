@@ -20,6 +20,14 @@ jobs:
           chmod +x ./mvnw
           ./mvnw -B test
 
+      - name: SonarQube analysis
+        run: |
+          docker run --rm \
+            --network bluestreams-net \
+            -v "$PWD:/usr/src" \
+            --env-file /mnt/bluestreams/BackUp/repos/bluestreams/secrets/sonar.env \
+            sonarsource/sonar-scanner-cli:12.5.0.4351_8.5.0
+
       - name: Run SAST with Semgrep
         run: |
           docker run --rm \
