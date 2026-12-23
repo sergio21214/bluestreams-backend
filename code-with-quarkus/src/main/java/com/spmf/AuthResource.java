@@ -10,6 +10,7 @@ import com.spmf.dto.RegisterRequest;
 import io.quarkus.security.Authenticated;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
+import jakarta.validation.Valid;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.Cookie;
 import jakarta.ws.rs.core.MediaType;
@@ -40,7 +41,7 @@ public class AuthResource {
     @Path("/register")
     @Transactional
     public Response register(
-            RegisterRequest request
+            @Valid RegisterRequest request
     ) {
 
         User existingUser =
@@ -101,7 +102,7 @@ public class AuthResource {
     @POST
     @Path("/login")
     public Response login(
-            LoginRequest request
+            @Valid LoginRequest request
     ) {
 
         String username = request.username;

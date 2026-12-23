@@ -224,6 +224,32 @@ class AuthResourceTest {
     }
 
     @Test
+    void rejectsInvalidPayloads() {
+        given()
+                .contentType("application/json")
+                .body(Map.of(
+                        "username", "",
+                        "email", "not-an-email",
+                        "password", ""
+                ))
+                .when()
+                .post("/auth/register")
+                .then()
+                .statusCode(400);
+
+        given()
+                .contentType("application/json")
+                .body(Map.of(
+                        "username", "",
+                        "password", ""
+                ))
+                .when()
+                .post("/auth/login")
+                .then()
+                .statusCode(400);
+    }
+
+    @Test
     void rejectsDisabledUserLogin() {
         given()
                 .contentType("application/json")

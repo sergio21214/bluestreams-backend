@@ -2,6 +2,7 @@ package com.spmf.dto;
 
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
+import jakarta.validation.Valid;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
 import org.eclipse.microprofile.jwt.JsonWebToken;
@@ -35,7 +36,7 @@ public class ProfileResource {
     @Produces(MediaType.APPLICATION_JSON)
     @Transactional
     public Profile create(
-            CreateProfileRequest req
+            @Valid CreateProfileRequest req
     ) {
         System.out.println("CreateProfilerequest log");
         System.out.println(req);

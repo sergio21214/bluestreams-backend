@@ -7,6 +7,7 @@ import com.spmf.dto.UpdatePasswordRequest;
 
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.transaction.Transactional;
+import jakarta.validation.Valid;
 import jakarta.ws.rs.*;
 
 import jakarta.ws.rs.core.MediaType;
@@ -30,7 +31,7 @@ public class AdminUserResource {
     @POST
     @Transactional
     public Response create(
-            CreateUserRequest request
+            @Valid CreateUserRequest request
     ) {
 
         User user =
@@ -90,7 +91,7 @@ public class AdminUserResource {
     public Response updatePassword(
             @PathParam("id")
             Long id,
-            UpdatePasswordRequest request
+            @Valid UpdatePasswordRequest request
     ) {
 
         User user =
