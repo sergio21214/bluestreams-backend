@@ -25,6 +25,7 @@ import jakarta.enterprise.event.Event;
 import jakarta.enterprise.event.Observes;
 import jakarta.enterprise.context.control.ActivateRequestContext;
 import jakarta.enterprise.event.TransactionPhase;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 @ApplicationScoped
 public class MusicDownloadService {
@@ -38,8 +39,11 @@ public class MusicDownloadService {
     private static final String YTDLP =
             "/usr/local/bin/yt-dlp";
 
-    private static final String DOWNLOAD_FOLDER =
-            "/mnt/bluestreams/SPMF/media/music/yt-downloads";
+    @ConfigProperty(
+            name = "music.download.folder",
+            defaultValue = "/mnt/bluestreams/SPMF/media/music/yt-downloads"
+    )
+    String downloadFolder;
 
     @Inject
     ObjectMapper objectMapper;
@@ -61,7 +65,7 @@ public class MusicDownloadService {
         try {
 
             Files.createDirectories(
-                    Path.of(DOWNLOAD_FOLDER)
+                    Path.of(downloadFolder)
             );
 
         } catch (Exception e) {
@@ -272,7 +276,7 @@ public class MusicDownloadService {
         );
 
         command.add(
-                DOWNLOAD_FOLDER
+                downloadFolder
                         + "/%(title)s [%(id)s].%(ext)s"
         );
 
@@ -320,7 +324,7 @@ public class MusicDownloadService {
 
         File folder =
                 new File(
-                        DOWNLOAD_FOLDER
+                        downloadFolder
                 );
 
         File[] files =
@@ -658,11 +662,36 @@ public class MusicDownloadService {
             MusicDownloadJobCreated event
     ) {
 
+        submitJob(event.jobId());
+    }
+
+    public void submitJob(Long jobId) {
         executor.submit(
-                () -> musicDownloadWorker.processJob(
-                        event.jobId()
-                )
+                () -> musicDownloadWorker.processJob(jobId)
         );
+    }
+
+    @Transactional
+    public int requeueInterruptedJobs() {
+        return MusicDownloadJob.update(
+                "status = ?1, errorMessage = ?2, startedAt = null, completedAt = null where status in (?3, ?4)",
+                MusicDownloadJob.Status.QUEUED,
+                "Interrupted by server restart; requeued",
+                MusicDownloadJob.Status.DOWNLOADING,
+                MusicDownloadJob.Status.PROCESSING
+        );
+    }
+
+    @Transactional
+    public List<Long> queuedJobIds() {
+        return MusicDownloadJob
+                .list(
+                        "status = ?1 order by id asc",
+                        MusicDownloadJob.Status.QUEUED
+                )
+                .stream()
+                .map(entity -> ((MusicDownloadJob) entity).id)
+                .toList();
     }
     @Transactional
     public MusicDownloadBatchResponse createDownload(String url) {

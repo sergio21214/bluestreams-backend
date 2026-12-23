@@ -1,5 +1,6 @@
 package com.spmf;
 
+import com.spmf.auth.LoginThrottleService;
 import com.spmf.auth.RefreshToken;
 import com.spmf.auth.RefreshTokenRepository;
 import com.spmf.auth.RefreshTokenService;
@@ -31,6 +32,9 @@ public class AuthResource {
 
     @Inject
     RefreshTokenRepository refreshTokenRepository;
+
+    @Inject
+    LoginThrottleService loginThrottleService;
 
     @POST
     @Path("/register")
@@ -100,13 +104,27 @@ public class AuthResource {
             LoginRequest request
     ) {
 
+        String username = request.username;
+        String throttleKey = username;
+
+        if (loginThrottleService.isBlocked(throttleKey)) {
+            return Response.status(429)
+                    .header(
+                            "Retry-After",
+                            loginThrottleService.retryAfterSeconds(throttleKey)
+                    )
+                    .entity("Too many login attempts. Try again later.")
+                    .build();
+        }
+
         User user =
                 User.find(
                         "username",
-                        request.username
+                        username
                 ).firstResult();
 
         if (user == null) {
+            loginThrottleService.recordFailure(throttleKey);
 
             return Response.status(
                     Response.Status.UNAUTHORIZED
@@ -120,24 +138,25 @@ public class AuthResource {
                 );
 
         if (!valid) {
+            loginThrottleService.recordFailure(throttleKey);
 
             return Response.status(
                     Response.Status.UNAUTHORIZED
             ).build();
         }
 
+        if (Boolean.FALSE.equals(user.enabled)) {
+            loginThrottleService.recordFailure(throttleKey);
+
+            return Response.status(
+                    Response.Status.FORBIDDEN
+            ).build();
+        }
+
+        loginThrottleService.recordSuccess(throttleKey);
+
         RefreshToken refreshToken =
                 refreshTokenService.create(user.id);
-
-        NewCookie refreshCookie =
-                new NewCookie.Builder("refreshToken")
-                        .value(refreshToken.token)
-                        .path("/")
-                        .httpOnly(true)
-                        .secure(true) // localhost change to false
-                        .sameSite(NewCookie.SameSite.NONE)
-                        .maxAge(60 * 60 * 24 * 30)
-                        .build();
 
         String token =
                 JwtUtil.generateToken(
@@ -151,7 +170,7 @@ public class AuthResource {
                                 "token", token
                         )
                 )
-                .cookie(refreshCookie)
+                .cookie(refreshCookie(refreshToken))
                 .build();
     }
 
@@ -164,6 +183,7 @@ public class AuthResource {
 
     @POST
     @Path("/refresh")
+    @Transactional
     public Response refresh(
             @CookieParam("refreshToken")
             Cookie refreshCookie
@@ -216,6 +236,15 @@ public class AuthResource {
 
         }
 
+        if (Boolean.FALSE.equals(user.enabled)) {
+
+            return Response.status(401).build();
+
+        }
+
+        RefreshToken rotated =
+                refreshTokenService.create(user.id);
+
         String jwt =
                 JwtUtil.generateToken(
 
@@ -233,7 +262,20 @@ public class AuthResource {
                         jwt
                 )
 
-        ).build();
+        )
+                .cookie(refreshCookie(rotated))
+                .build();
+    }
+
+    private NewCookie refreshCookie(RefreshToken refreshToken) {
+        return new NewCookie.Builder("refreshToken")
+                .value(refreshToken.token)
+                .path("/")
+                .httpOnly(true)
+                .secure(true)
+                .sameSite(NewCookie.SameSite.NONE)
+                .maxAge(60 * 60 * 24 * 30)
+                .build();
     }
 
 }
