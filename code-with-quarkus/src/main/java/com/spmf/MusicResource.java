@@ -24,7 +24,9 @@ import jakarta.ws.rs.core.Response;
 
 import java.nio.file.Files;
 import com.spmf.music.MusicDownloadJob;
+import com.spmf.music.StreamTokenService;
 import jakarta.annotation.security.RolesAllowed;
+import jakarta.inject.Inject;
 import java.util.List;
 
 import static io.quarkus.hibernate.orm.panache.Panache.getEntityManager;
@@ -32,12 +34,47 @@ import static io.quarkus.hibernate.orm.panache.Panache.getEntityManager;
 @Path("/music")
 public class MusicResource {
 
+    @Inject
+    StreamTokenService streamTokenService;
+
+    @GET
+    @Path("/stream-token/{id}")
+    @RolesAllowed({"USER", "ADMIN"})
+    @Produces(MediaType.APPLICATION_JSON)
+    public Response streamToken(
+            @PathParam("id") Long id
+    ) {
+        if (MediaItem.findById(id) == null) {
+            return Response.status(Response.Status.NOT_FOUND).build();
+        }
+
+        try {
+            return Response.ok(streamTokenService.issue(id)).build();
+        } catch (IllegalStateException e) {
+            return Response.status(Response.Status.SERVICE_UNAVAILABLE)
+                    .entity("Stream signing is not configured")
+                    .build();
+        }
+    }
+
     @GET
     @Path("/stream/{id}")
     public Response stream(
             @PathParam("id") Long id,
-            @HeaderParam("Range") String range
+            @HeaderParam("Range") String range,
+            @QueryParam("expires") Long expires,
+            @QueryParam("signature") String signature
     ) throws IOException {
+
+        boolean hasToken = expires != null
+                || (signature != null && !signature.isBlank());
+
+        if (
+                (streamTokenService.isRequired() || hasToken)
+                        && !streamTokenService.validate(id, expires, signature)
+        ) {
+            return Response.status(Response.Status.FORBIDDEN).build();
+        }
 
         MediaItem item =
                 MediaItem.findById(id);
