@@ -156,15 +156,17 @@ public class AuthResource {
 
         loginThrottleService.recordSuccess(throttleKey);
 
-        RefreshToken refreshToken =
-                refreshTokenService.create(user.id);
-
+        // Sign first: if the JWT signing key is unavailable, do not revoke
+        // existing refresh tokens or create an unusable new token row.
         String token =
                 JwtUtil.generateToken(
                         user.id,
                         user.username,
                         user.role
                 );
+
+        RefreshToken refreshToken =
+                refreshTokenService.create(user.id);
 
         return Response.ok(
                         Map.of(
@@ -243,9 +245,6 @@ public class AuthResource {
 
         }
 
-        RefreshToken rotated =
-                refreshTokenService.create(user.id);
-
         String jwt =
                 JwtUtil.generateToken(
 
@@ -256,6 +255,10 @@ public class AuthResource {
                         user.role
 
                 );
+
+        RefreshToken rotated =
+                refreshTokenService.create(user.id);
+
         return Response.ok(
 
                 Map.of(
